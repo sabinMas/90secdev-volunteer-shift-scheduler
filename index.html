@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Volunteer Shift Scheduler</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --panel-2: #1c232d;
+    --line: #2a323d;
+    --text: #e6edf3;
+    --muted: #8b98a8;
+    --accent: #4dd0a7;
+    --accent-dim: #2a7a63;
+    --glow: #5de0b4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.4;
+    padding: 16px 12px 48px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  header { margin-bottom: 14px; }
+  h1 {
+    font-size: 1.35rem;
+    margin: 0 0 4px;
+    letter-spacing: .2px;
+  }
+  .note {
+    font-size: .78rem;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-top: 8px;
+  }
+  .note b { color: var(--accent); }
+
+  .scroller {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -12px;
+    padding: 0 12px;
+  }
+  table {
+    border-collapse: separate;
+    border-spacing: 6px;
+    width: 100%;
+    min-width: 680px;
+  }
+  th, td { text-align: left; vertical-align: top; }
+  thead th {
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 2px 6px;
+  }
+  .shift-label {
+    font-size: .72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    padding: 10px 8px;
+    font-weight: 600;
+  }
+  .shift-label span { display: block; font-size: .64rem; color: #5b6774; font-weight: 400; }
+
+  .cell {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 10px;
+    min-width: 92px;
+    min-height: 58px;
+    cursor: pointer;
+    transition: transform .08s ease, border-color .15s ease, background .15s ease;
+    position: relative;
+  }
+  .cell:active { transform: scale(.97); }
+
+  .cell.taken { cursor: pointer; }
+  .cell.taken .vol {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-word;
+  }
+  .cell.taken .hrs {
+    font-size: .68rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .cell.taken .drop {
+    position: absolute;
+    top: 4px; right: 6px;
+    font-size: .7rem;
+    color: #5b6774;
+    padding: 2px 4px;
+    border-radius: 6px;
+  }
+  .cell.taken .drop:hover { color: #ff7b72; }
+
+  .cell.empty {
+    border-style: dashed;
+    border-color: var(--accent-dim);
+    background: #11201b;
+    color: var(--glow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .8rem;
+    font-weight: 600;
+    animation: glow 2.2s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(93,224,180,.0); border-color: var(--accent-dim); }
+    50% { box-shadow: 0 0 14px 1px rgba(93,224,180,.35); border-color: var(--glow); }
+  }
+  .cell.empty::before { content: "+ sign up"; opacity: .9; }
+
+  .totals {
+    margin-top: 24px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .totals h2 {
+    font-size: .95rem;
+    margin: 0 0 10px;
+  }
+  .totals ul { list-style: none; margin: 0; padding: 0; }
+  .totals li {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: .9rem;
+  }
+  .totals li:last-child { border-bottom: none; }
+  .totals .name { font-weight: 600; }
+  .totals .count { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .totals .bar {
+    flex: 1;
+    height: 6px;
+    margin: 0 12px;
+    align-self: center;
+    background: var(--panel-2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .totals .bar > div {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    border-radius: 4px;
+  }
+  .totals .empty-state { color: var(--muted); font-size: .85rem; }
+
+  .reminders {
+    margin-top: 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .reminders h2 { font-size: .95rem; margin: 0 0 10px; }
+  .reminders .person { margin-bottom: 14px; }
+  .reminders .person:last-child { margin-bottom: 0; }
+  .reminders .person-name {
+    font-weight: 600;
+    font-size: .9rem;
+    margin-bottom: 6px;
+  }
+  .reminders .person-name .sub {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: .78rem;
+  }
+  .reminders ul { list-style: none; margin: 0; padding: 0; }
+  .reminders .shift-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: .85rem;
+  }
+  .reminders .shift-item .day {
+    display: inline-block;
+    min-width: 34px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .reminders .shift-item .when { color: var(--muted); font-size: .78rem; }
+  .reminders .empty-state { color: var(--muted); font-size: .85rem; }
+
+  .reset {
+    margin-top: 20px;
+    text-align: center;
+  }
+  .reset button {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .78rem;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .reset button:active { background: var(--panel); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗓️ Volunteer Shift Scheduler</h1>
+  <div class="note">
+    Tap any <b>glowing</b> empty slot to sign up. Your schedule is saved on
+    <b>this device only</b> &mdash; there's no server, so it won't sync to other phones or browsers.
+  </div>
+</header>
+
+<div class="scroller">
+  <table id="grid">
+    <thead><tr id="head-row"></tr></thead>
+    <tbody id="body-rows"></tbody>
+  </table>
+</div>
+
+<section class="totals">
+  <h2>⏱️ Hours per volunteer</h2>
+  <ul id="totals-list"></ul>
+</section>
+
+<section class="reminders">
+  <h2>🔔 Upcoming shifts</h2>
+  <div id="reminders-list"></div>
+</section>
+
+<div class="reset">
+  <button id="reset-btn">Reset to sample schedule</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "volunteer-shifts-v1";
+
+  var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var SHIFTS = [
+    { id: "morning",   label: "Morning",   time: "8a–12p", hours: 4 },
+    { id: "afternoon", label: "Afternoon", time: "12p–4p", hours: 4 },
+    { id: "evening",   label: "Evening",   time: "4p–8p",  hours: 4 }
+  ];
+
+  // key -> volunteer name. key is "day|shiftId".
+  function sampleData() {
+    return {
+      "Mon|morning": "Ava",
+      "Mon|evening": "Liam",
+      "Tue|afternoon": "Noah",
+      "Wed|morning": "Ava",
+      "Wed|afternoon": "Mia",
+      "Thu|evening": "Liam",
+      "Fri|morning": "Mia",
+      "Sat|afternoon": "Noah",
+      "Sun|evening": "Ava"
+    };
+  }
+
+  var state = load();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore */ }
+    return sampleData();
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* storage may be unavailable */ }
+  }
+
+  function keyFor(day, shiftId) { return day + "|" + shiftId; }
+
+  function render() {
+    renderGrid();
+    renderTotals();
+    renderReminders();
+  }
+
+  function renderGrid() {
+    var headRow = document.getElementById("head-row");
+    var body = document.getElementById("body-rows");
+    headRow.innerHTML = "";
+    body.innerHTML = "";
+
+    var corner = document.createElement("th");
+    corner.textContent = "";
+    headRow.appendChild(corner);
+    DAYS.forEach(function (day) {
+      var th = document.createElement("th");
+      th.textContent = day;
+      headRow.appendChild(th);
+    });
+
+    SHIFTS.forEach(function (shift) {
+      var tr = document.createElement("tr");
+      var label = document.createElement("td");
+      label.className = "shift-label";
+      label.innerHTML = shift.label + "<span>" + shift.time + "</span>";
+      tr.appendChild(label);
+
+      DAYS.forEach(function (day) {
+        var td = document.createElement("td");
+        var cell = document.createElement("div");
+        var key = keyFor(day, shift.id);
+        var name = state[key];
+
+        if (name) {
+          cell.className = "cell taken";
+          cell.title = "Tap to cancel this sign-up";
+          var vol = document.createElement("div");
+          vol.className = "vol";
+          vol.textContent = name;
+          var hrs = document.createElement("div");
+          hrs.className = "hrs";
+          hrs.textContent = shift.hours + " hrs";
+          var drop = document.createElement("div");
+          drop.className = "drop";
+          drop.textContent = "✕";
+          drop.title = "Cancel this sign-up";
+          var cancel = function (ev) {
+            if (ev) ev.stopPropagation();
+            if (confirm("Cancel " + name + "'s " + day + " " + shift.label +
+                " shift? The slot will reopen.")) {
+              delete state[key];
+              save();
+              render();
+            }
+          };
+          drop.addEventListener("click", cancel);
+          cell.addEventListener("click", cancel);
+          cell.appendChild(drop);
+          cell.appendChild(vol);
+          cell.appendChild(hrs);
+        } else {
+          cell.className = "cell empty";
+          cell.setAttribute("aria-label", "Sign up for " + day + " " + shift.label);
+          cell.addEventListener("click", function () {
+            var who = prompt("Sign up for " + day + " " + shift.label +
+              " (" + shift.time + ")\n\nEnter your name:");
+            if (who === null) return;
+            who = who.trim();
+            if (!who) return;
+            state[key] = who;
+            save();
+            render();
+          });
+        }
+
+        td.appendChild(cell);
+        tr.appendChild(td);
+      });
+
+      body.appendChild(tr);
+    });
+  }
+
+  function renderTotals() {
+    var totals = {};
+    Object.keys(state).forEach(function (key) {
+      var name = state[key];
+      var shiftId = key.split("|")[1];
+      var shift = SHIFTS.filter(function (s) { return s.id === shiftId; })[0];
+      var h = shift ? shift.hours : 0;
+      totals[name] = (totals[name] || 0) + h;
+    });
+
+    var list = document.getElementById("totals-list");
+    list.innerHTML = "";
+
+    var names = Object.keys(totals).sort(function (a, b) {
+      return totals[b] - totals[a] || a.localeCompare(b);
+    });
+
+    if (names.length === 0) {
+      var li = document.createElement("li");
+      li.className = "empty-state";
+      li.textContent = "No one signed up yet.";
+      list.appendChild(li);
+      return;
+    }
+
+    var max = Math.max.apply(null, names.map(function (n) { return totals[n]; }));
+
+    names.forEach(function (name) {
+      var li = document.createElement("li");
+
+      var nameEl = document.createElement("span");
+      nameEl.className = "name";
+      nameEl.textContent = name;
+
+      var bar = document.createElement("span");
+      bar.className = "bar";
+      var fill = document.createElement("div");
+      fill.style.width = (max ? (totals[name] / max * 100) : 0) + "%";
+      bar.appendChild(fill);
+
+      var count = document.createElement("span");
+      count.className = "count";
+      count.textContent = totals[name] + " hrs";
+
+      li.appendChild(nameEl);
+      li.appendChild(bar);
+      li.appendChild(count);
+      list.appendChild(li);
+    });
+  }
+
+  function renderReminders() {
+    var container = document.getElementById("reminders-list");
+    container.innerHTML = "";
+
+    // Gather each volunteer's shifts in week order (day, then shift).
+    var byPerson = {};
+    DAYS.forEach(function (day, di) {
+      SHIFTS.forEach(function (shift, si) {
+        var name = state[keyFor(day, shift.id)];
+        if (!name) return;
+        if (!byPerson[name]) byPerson[name] = [];
+        byPerson[name].push({ day: day, di: di, shift: shift, order: di * 10 + si });
+      });
+    });
+
+    var names = Object.keys(byPerson).sort(function (a, b) {
+      return a.localeCompare(b);
+    });
+
+    if (names.length === 0) {
+      var none = document.createElement("div");
+      none.className = "empty-state";
+      none.textContent = "No sign-ups yet — tap a glowing slot to get on the list.";
+      container.appendChild(none);
+      return;
+    }
+
+    names.forEach(function (name) {
+      var shifts = byPerson[name].sort(function (a, b) { return a.order - b.order; });
+
+      var person = document.createElement("div");
+      person.className = "person";
+
+      var heading = document.createElement("div");
+      heading.className = "person-name";
+      heading.innerHTML = name +
+        ' <span class="sub">' + shifts.length +
+        (shifts.length === 1 ? " shift" : " shifts") + "</span>";
+      person.appendChild(heading);
+
+      var ul = document.createElement("ul");
+      shifts.forEach(function (s) {
+        var li = document.createElement("li");
+        li.className = "shift-item";
+        li.innerHTML =
+          '<span class="day">' + s.day + "</span>" +
+          "<span>" + s.shift.label + "</span>" +
+          '<span class="when">' + s.shift.time + "</span>";
+        ul.appendChild(li);
+      });
+      person.appendChild(ul);
+      container.appendChild(person);
+    });
+  }
+
+  document.getElementById("reset-btn").addEventListener("click", function () {
+    if (confirm("Reset the whole board back to the sample schedule?")) {
+      state = sampleData();
+      save();
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
